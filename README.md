@@ -1,6 +1,9 @@
-# Bitácora de Eventos
+# Bee Logbook — Bitácora de Eventos
 
 Aplicación web para registrar y gestionar eventos personales con soporte de categorías, calendario, búsqueda y estadísticas. Incluye autenticación de usuarios con JWT.
+
+> **Nombre interno:** `Bee Logbook` (título de la pestaña del navegador).  
+> **Stack de deploy:** Backend en [Render](https://render.com) · Frontend en [Vercel](https://vercel.com).
 
 ---
 
@@ -13,6 +16,7 @@ Aplicación web para registrar y gestionar eventos personales con soporte de cat
 - [Instalación y configuración](#instalación-y-configuración)
 - [Variables de entorno](#variables-de-entorno)
 - [Cómo ejecutar](#cómo-ejecutar)
+- [Deploy en producción](#deploy-en-producción)
 - [API REST](#api-rest)
 - [Modelos de datos](#modelos-de-datos)
 - [Componentes del frontend](#componentes-del-frontend)
@@ -47,7 +51,8 @@ Bitácora de Eventos permite a cada usuario autenticado:
                                                    └──────────────────────┘
 ```
 
-- El frontend usa el proxy de Vite para redirigir las llamadas `/api/*` al backend durante desarrollo.
+- **Desarrollo:** el frontend usa el proxy de Vite (`/api → localhost:3001`), CORS sin restricciones.
+- **Producción:** el frontend apunta a `VITE_API_URL` (URL de Render); el backend restringe CORS al dominio de Vercel mediante `CORS_ORIGIN`.
 - La autenticación usa JWT almacenado en `localStorage` y enviado como `Bearer token` en cada petición.
 - Cada usuario solo puede ver y modificar sus propios eventos (aislamiento por `userId`).
 
@@ -81,39 +86,48 @@ Bitácora de Eventos permite a cada usuario autenticado:
 
 ```
 proyecto_bitacora/
+├── .gitignore
+├── README.md
 ├── backend/
-│   ├── src/
-│   │   ├── middleware/
-│   │   │   └── auth.js          # Middleware de autenticación JWT
-│   │   ├── models/
-│   │   │   ├── Event.js         # Modelo de evento (Mongoose)
-│   │   │   └── User.js          # Modelo de usuario (Mongoose)
-│   │   ├── routes/
-│   │   │   ├── auth.js          # Rutas: registro e inicio de sesión
-│   │   │   └── events.js        # Rutas CRUD de eventos (protegidas)
-│   │   └── server.js            # Punto de entrada del servidor
-│   ├── .env                     # Variables de entorno (no incluir en git)
-│   └── package.json
+│   ├── .env                     # Variables de entorno (NO incluir en git)
+│   ├── .env.example             # Plantilla de variables de entorno
+│   ├── package.json
+│   └── src/
+│       ├── middleware/
+│       │   └── auth.js          # Middleware de autenticación JWT
+│       ├── models/
+│       │   ├── Event.js         # Modelo de evento (Mongoose)
+│       │   └── User.js          # Modelo de usuario (Mongoose)
+│       ├── routes/
+│       │   ├── auth.js          # Rutas: registro e inicio de sesión
+│       │   └── events.js        # Rutas CRUD de eventos (protegidas)
+│       └── server.js            # Punto de entrada del servidor
 │
 └── frontend/
-    ├── src/
-    │   ├── api/
-    │   │   ├── auth.js          # Llamadas HTTP de autenticación
-    │   │   └── events.js        # Llamadas HTTP de eventos
-    │   ├── components/
-    │   │   ├── AuthScreen.jsx   # Pantalla de login/registro
-    │   │   ├── BottomNav.jsx    # Barra de navegación inferior
-    │   │   ├── Calendar.jsx     # Calendario mensual
-    │   │   ├── EventCard.jsx    # Tarjeta individual de evento
-    │   │   ├── EventForm.jsx    # Formulario crear/editar evento
-    │   │   └── SearchPanel.jsx  # Panel de búsqueda
-    │   ├── utils/
-    │   │   └── tags.js          # Definición de categorías y colores
-    │   ├── App.jsx              # Componente raíz y lógica principal
-    │   ├── App.css              # Estilos globales
-    │   └── main.jsx             # Punto de entrada de React
+    ├── .env                     # Variables de entorno (NO incluir en git)
+    ├── .env.example             # Plantilla de variables de entorno
+    ├── index.html               # HTML raíz (título: "Bee Logbook")
+    ├── package.json
     ├── vite.config.js
-    └── package.json
+    ├── public/
+    │   └── icon.png             # Favicon de la aplicación
+    └── src/
+        ├── api/
+        │   ├── auth.js          # Llamadas HTTP de autenticación
+        │   └── events.js        # Llamadas HTTP de eventos (usa VITE_API_URL)
+        ├── components/
+        │   ├── AuthScreen.jsx   # Pantalla de login/registro
+        │   ├── BottomNav.jsx    # Barra de navegación inferior
+        │   ├── Calendar.jsx     # Calendario mensual
+        │   ├── EventCard.jsx    # Tarjeta individual de evento
+        │   ├── EventForm.jsx    # Formulario crear/editar evento
+        │   └── SearchPanel.jsx  # Panel de búsqueda
+        ├── utils/
+        │   └── tags.js          # Definición de categorías y colores
+        ├── App.jsx              # Componente raíz y lógica principal
+        ├── App.css              # Estilos globales de la app
+        ├── index.css            # Reset / estilos base globales
+        └── main.jsx             # Punto de entrada de React
 ```
 
 ---
@@ -133,14 +147,26 @@ git clone <url-del-repositorio>
 cd proyecto_bitacora
 ```
 
-### 2. Instalar dependencias del backend
+### 2. Configurar variables de entorno
+
+```bash
+# Backend
+cp backend/.env.example backend/.env
+
+# Frontend (solo necesario para producción; en desarrollo Vite usa proxy)
+cp frontend/.env.example frontend/.env
+```
+
+Edita `backend/.env` con tus credenciales reales (ver sección [Variables de entorno](#variables-de-entorno)).
+
+### 3. Instalar dependencias del backend
 
 ```bash
 cd backend
 npm install
 ```
 
-### 3. Instalar dependencias del frontend
+### 4. Instalar dependencias del frontend
 
 ```bash
 cd ../frontend
@@ -151,21 +177,36 @@ npm install
 
 ## Variables de entorno
 
-Crea el archivo `backend/.env` con las siguientes variables:
+Los archivos `.env.example` incluidos sirven de plantilla. Cópialos y rellena los valores reales.
+
+### `backend/.env`
 
 ```env
 PORT=3001
-MONGO_URI=mongodb+srv://<usuario>:<password>@<cluster>.mongodb.net/?appName=<nombre>
-JWT_SECRET=<cadena-secreta-larga-y-aleatoria>
+MONGO_URI=mongodb+srv://<usuario>:<password>@cluster0.xxxxxx.mongodb.net/?appName=Cluster0
+JWT_SECRET=cambia_esto_por_una_clave_secreta_larga
+CORS_ORIGIN=                # Dejar vacío en desarrollo; en producción: https://tu-app.vercel.app
 ```
 
-| Variable | Descripción |
-|---|---|
-| `PORT` | Puerto en el que corre el servidor Express |
-| `MONGO_URI` | Cadena de conexión a MongoDB (Atlas o local) |
-| `JWT_SECRET` | Clave secreta para firmar los tokens JWT (30 días de validez) |
+| Variable | Requerida | Descripción |
+|---|---|---|
+| `PORT` | Sí | Puerto del servidor Express (Render lo asigna automáticamente) |
+| `MONGO_URI` | Sí | Cadena de conexión a MongoDB Atlas |
+| `JWT_SECRET` | Sí | Clave secreta para firmar tokens JWT (validez: 30 días) |
+| `CORS_ORIGIN` | No | Dominio del frontend permitido en producción. Si está vacío, CORS sin restricciones (desarrollo) |
 
-> **Importante:** nunca subas el archivo `.env` al repositorio. Agrega `backend/.env` a tu `.gitignore`.
+### `frontend/.env`
+
+```env
+VITE_API_URL=               # Dejar vacío en desarrollo (Vite hace proxy a localhost:3001)
+                            # En producción: https://tu-backend.onrender.com
+```
+
+| Variable | Requerida | Descripción |
+|---|---|---|
+| `VITE_API_URL` | No | URL base del backend. Si está vacía, las llamadas a `/api/*` van al proxy de Vite |
+
+> **Importante:** los archivos `.env` están incluidos en `.gitignore` y nunca deben subirse al repositorio.
 
 ---
 
@@ -185,7 +226,7 @@ cd frontend
 npm run dev       # Vite en http://localhost:5173
 ```
 
-### Producción
+### Producción (previsualización local)
 
 ```bash
 # Backend
@@ -195,8 +236,33 @@ npm start
 # Frontend — generar build estático
 cd frontend
 npm run build     # Genera /frontend/dist/
-npm run preview   # Previsualizar el build
+npm run preview   # Previsualizar el build en local
 ```
+
+---
+
+## Deploy en producción
+
+El proyecto está preparado para desplegar backend en **Render** y frontend en **Vercel**.
+
+### Backend → Render
+
+1. Crea un nuevo **Web Service** en Render apuntando al directorio `backend/`.
+2. Configura el comando de arranque: `npm start`
+3. Agrega las variables de entorno en el panel de Render:
+   - `MONGO_URI` → tu cadena de Atlas
+   - `JWT_SECRET` → clave secreta
+   - `CORS_ORIGIN` → `https://tu-app.vercel.app`
+4. Render asigna `PORT` automáticamente; no es necesario definirlo.
+
+### Frontend → Vercel
+
+1. Importa el repositorio en Vercel y selecciona `frontend/` como **Root Directory**.
+2. Vercel detecta Vite automáticamente (`npm run build`, output `dist/`).
+3. Agrega la variable de entorno:
+   - `VITE_API_URL` → `https://tu-backend.onrender.com`
+
+> En producción no existe el proxy de Vite: el frontend llama directamente a la URL de Render usando `VITE_API_URL`.
 
 ---
 

@@ -53,9 +53,15 @@ body {
 }
 
 /* ── App shell ── */
-.app { min-height: 100vh; display: flex; flex-direction: column; }
+.app {
+  min-height: 100vh;
+  min-height: 100dvh; /* unidades dinámicas: excluye barra de Safari en iOS */
+  display: flex;
+  flex-direction: column;
+}
 
-/* ── Header ── */
+/* ── Header ──
+   padding-top extra para cubrir la status bar del iPhone (safe area) */
 .app-header {
   position: sticky;
   top: 0;
@@ -65,6 +71,7 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 1rem 1.5rem;
+  padding-top: calc(1rem + env(safe-area-inset-top, 0px));
   box-shadow: 0 1px 0 var(--border);
   transition: background 0.2s;
 }
@@ -108,7 +115,9 @@ body {
 /* ── Main content ── */
 .app-main {
   flex: 1;
-  padding: 1.25rem 1.5rem 6rem;
+  padding: 1.25rem 1.5rem;
+  /* espacio inferior = nav (65px) + safe area + margen */
+  padding-bottom: calc(65px + env(safe-area-inset-bottom, 0px) + 1.25rem);
   max-width: 760px;
   width: 100%;
   margin: 0 auto;
@@ -208,18 +217,19 @@ body {
 .fab:hover  { background: var(--accent-hover); transform: scale(1.06); }
 .fab:active { transform: scale(0.97); }
 
-/* ── Bottom nav ── */
+/* ── Bottom nav ──
+   padding-bottom extra para cubrir el home indicator del iPhone (safe area) */
 .bottom-nav {
   position: fixed;
   bottom: 0;
   left: 0;
   right: 0;
-  height: 65px;
   background: var(--card);
   display: flex;
   border-top: 1px solid var(--border);
   z-index: 20;
   transition: background 0.2s;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .nav-item {

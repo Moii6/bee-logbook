@@ -1,0 +1,499 @@
+import { useState, useEffect } from "react";
+import { Search } from "lucide-react";
+import EventCard from "./components/EventCard";
+import EventForm from "./components/EventForm";
+import BottomNav from "./components/BottomNav";
+import Calendar from "./components/Calendar";
+import SearchPanel from "./components/SearchPanel";
+import AuthScreen from "./components/AuthScreen";
+import { getEvents, createEvent, updateEvent, deleteEvent } from "./api/events";
+import { getTag, TAGS as TAGS_LIST } from "./utils/tags";
+import {
+  AreaChart, Area, BarChart, Bar, Cell,
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+} from "recharts";
+import "./App.css";
+
+// ── Helpers ──────────────────────────────────────────────
+const toLocal = (dateStr) => {
+  const d = new Date(dateStr);
+  return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+};
+
+const sameDay = (a, b) =>
+  a.getFullYear() === b.getFullYear() &&
+  a.getMonth() === b.getMonth() &&
+  a.getDate() === b.getDate();
+
+// ── Views ─────────────────────────────────────────────────
+function BitacoraView({ events, loading, onEdit, onDelete }) {
+  if (loading) return <p className="loading">Cargando registros...</p>;
+  if (events.length === 0)
+    return (
+      <div className="empty-state">
+        <p>No hay registros aún.</p>
+        <p>
+          Toca el <strong>+</strong> para crear uno.
+        </p>
+      </div>
+    );
+  return (
+    <div className="events-list">
+      {events.map((event) => (
+        <EventCard
+          key={event._id}
+          event={event}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
+      ))}
+    </div>
+  );
+}
+
+function ExplorarView({ events }) {
+  const today = new Date();
+  const [selectedDate, setSelectedDate] = useState(
+    new Date(today.getFullYear(), today.getMonth(), today.getDate()),
+  );
+
+  const dayEvents = selectedDate
+    ? events.filter((e) => {
+        const start = toLocal(e.startDate);
+        const end = toLocal(e.endDate);
+        return selectedDate >= start && selectedDate <= end;
+      })
+    : [];
+
+  const fmtMonth = (d) =>
+    d.toLocaleDateString("es-MX", { month: "long", timeZone: "UTC" });
+  const fmtShortMonth = (d) =>
+    d.toLocaleDateString("es-MX", { month: "short", timeZone: "UTC" });
+
+  return (
+    <div className="explorar-view">
+      <Calendar
+        events={events}
+        selectedDate={selectedDate}
+        onSelectDay={setSelectedDate}
+      />
+
+      {selectedDate && (
+        <div className="explorar-results">
+          <p className="explorar-month-label">{fmtMonth(selectedDate)}</p>
+
+          {dayEvents.length === 0 ? (
+            <p className="explorar-empty">Sin registros este día.</p>
+          ) : (
+            <>
+              <div className="explorar-day-header">
+                <span className="explorar-day-num">
+                  {selectedDate.getDate()}
+                </span>
+                <span className="explorar-month-sm">
+                  {fmtShortMonth(selectedDate)}
+                </span>
+              </div>
+              <div className="explorar-events-list">
+                {dayEvents.map((e) => {
+                  const tag = getTag(e.tag);
+                  const borderColor = tag ? tag.color : "var(--text-4)";
+                  return (
+                    <div
+                      key={e._id}
+                      className="explorar-event-card"
+                      style={{ borderLeftColor: borderColor }}
+                    >
+                      <p className="explorar-event-name">{e.name}</p>
+                      {e.description && (
+                        <p className="explorar-event-desc">{e.description}</p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Estadísticas view ─────────────────────────────────────
+function EstadisticasView({ events, darkMode }) {
+  const last7 = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (6 - i));
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  });
+
+  const data = last7.map((day) => ({
+    label: day.toLocaleDateString("es-MX", { day: "numeric", month: "short" }),
+    eventos: events.filter((e) => sameDay(toLocal(e.startDate), day)).length,
+  }));
+
+  const total = events.length;
+  const enUltimos7 = data.reduce((s, d) => s + d.eventos, 0);
+  const conTag = events.filter((e) => e.tag).length;
+
+  const axisColor     = darkMode ? "#475569" : "#94a3b8";
+  const tooltipBg     = darkMode ? "#1e293b" : "#ffffff";
+  const tooltipBorder = darkMode ? "#334155" : "#e2e8f0";
+
+  const categoryData = [
+    ...TAGS_LIST.map((t) => ({
+      label: t.label,
+      color: t.color,
+      count: events.filter((e) => e.tag === t.id).length,
+    })),
+    {
+      label: "Sin categoría",
+      color: axisColor,
+      count: events.filter((e) => !e.tag).length,
+    },
+  ].filter((d) => d.count > 0);
+
+  return (
+    <div className="estadisticas-view">
+      {/* Gráfica */}
+      <div className="stat-card">
+        <p className="stat-card-title">Récord de Registros</p>
+        <p className="stat-card-subtitle">Últimos 7 días</p>
+        <ResponsiveContainer width="100%" height={180}>
+          <AreaChart
+            data={data}
+            margin={{ top: 10, right: 4, left: -28, bottom: 0 }}
+          >
+            <defs>
+              <linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#FFBE00" stopOpacity={0.25} />
+                <stop offset="95%" stopColor="#FFBE00" stopOpacity={0.03} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid
+              strokeDasharray="3 3"
+              stroke={darkMode ? "#443500" : "#f0df80"}
+              vertical={false}
+            />
+            <XAxis
+              dataKey="label"
+              tick={{ fontSize: 11, fill: axisColor }}
+              axisLine={false}
+              tickLine={false}
+            />
+            <YAxis
+              allowDecimals={false}
+              tick={{ fontSize: 11, fill: axisColor }}
+              axisLine={false}
+              tickLine={false}
+            />
+            <Tooltip
+              contentStyle={{
+                background: tooltipBg,
+                border: `1px solid ${tooltipBorder}`,
+                borderRadius: 10,
+                fontSize: 13,
+              }}
+              labelStyle={{
+                color: darkMode ? "#cbd5e1" : "#374151",
+                fontWeight: 600,
+              }}
+              itemStyle={{ color: "#FFBE00" }}
+              formatter={(v) => [v, "Registros"]}
+            />
+            <Area
+              type="monotone"
+              dataKey="eventos"
+              stroke="#FFBE00"
+              strokeWidth={2.5}
+              fill="url(#areaGradient)"
+              dot={{ fill: "#FFBE00", r: 3 }}
+              activeDot={{ r: 5 }}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+
+      {/* Por categoría */}
+      {categoryData.length > 0 && (
+        <div className="stat-card">
+          <p className="stat-card-title">Por Categoría</p>
+          <p className="stat-card-subtitle">Registros según su etiqueta</p>
+          <ResponsiveContainer width="100%" height={categoryData.length * 44 + 16}>
+            <BarChart
+              data={categoryData}
+              layout="vertical"
+              margin={{ top: 4, right: 16, left: 0, bottom: 0 }}
+            >
+              <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: axisColor }} axisLine={false} tickLine={false} />
+              <YAxis type="category" dataKey="label" width={90} tick={{ fontSize: 12, fill: darkMode ? "#cbd5e1" : "#374151" }} axisLine={false} tickLine={false} />
+              <Tooltip
+                contentStyle={{ background: tooltipBg, border: `1px solid ${tooltipBorder}`, borderRadius: 10, fontSize: 13 }}
+                labelStyle={{ color: darkMode ? "#cbd5e1" : "#374151", fontWeight: 600 }}
+                formatter={(v) => [v, "Registros"]}
+                cursor={{ fill: darkMode ? "#1e293b" : "#f1f5f9" }}
+              />
+              <Bar dataKey="count" radius={[0, 6, 6, 0]} maxBarSize={22}>
+                {categoryData.map((entry, i) => (
+                  <Cell key={i} fill={entry.color} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+
+      {/* Resumen */}
+      <div className="stat-grid">
+        <div className="stat-pill">
+          <span className="stat-pill-value">{total}</span>
+          <span className="stat-pill-label">Total registros</span>
+        </div>
+        <div className="stat-pill">
+          <span className="stat-pill-value">{enUltimos7}</span>
+          <span className="stat-pill-label">Últimos 7 días</span>
+        </div>
+        <div className="stat-pill">
+          <span className="stat-pill-value">{conTag}</span>
+          <span className="stat-pill-label">Con categoría</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Ajustes view ──────────────────────────────────────────
+function AjustesView({ darkMode, onToggleDark, user, onLogout }) {
+  return (
+    <div className="ajustes-view">
+      <div>
+        <p className="settings-section-title">Cuenta</p>
+        <div className="settings-card">
+          <div className="setting-row">
+            <div className="setting-info">
+              <span className="setting-label">{user?.name}</span>
+              <span className="setting-desc">{user?.email}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p className="settings-section-title">Apariencia</p>
+        <div className="settings-card">
+          <div className="setting-row">
+            <div className="setting-info">
+              <span className="setting-label">Modo oscuro</span>
+              <span className="setting-desc">Cambia la apariencia de la app</span>
+            </div>
+            <button
+              className={`toggle-switch ${darkMode ? "on" : ""}`}
+              onClick={onToggleDark}
+              aria-label="Activar modo oscuro"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p className="settings-section-title">Sesión</p>
+        <button className="btn-danger-outline" onClick={onLogout}>
+          Cerrar sesión
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── App ───────────────────────────────────────────────────
+export default function App() {
+  const [user, setUser] = useState(
+    () => JSON.parse(localStorage.getItem("user") || "null")
+  );
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState("");
+  const [activeTab, setActiveTab] = useState("bitacora");
+  const [showForm, setShowForm] = useState(false);
+  const [editingEvent, setEditingEvent] = useState(null);
+  const [showSearch, setShowSearch] = useState(false);
+  const [darkMode, setDarkMode] = useState(
+    () => localStorage.getItem("darkMode") === "true",
+  );
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", darkMode);
+    localStorage.setItem("darkMode", darkMode);
+  }, [darkMode]);
+
+  const fetchEvents = async () => {
+    try {
+      const res = await getEvents();
+      setEvents(res.data);
+      setApiError("");
+    } catch {
+      setApiError(
+        "No se pudo conectar al servidor. Asegúrate de que el backend esté corriendo.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (user) fetchEvents();
+  }, [user]);
+
+  const handleAuth = (userData) => {
+    setUser(userData);
+    setActiveTab("bitacora");
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    setUser(null);
+    setEvents([]);
+    setActiveTab("bitacora");
+  };
+
+  if (!user) {
+    return <AuthScreen onAuth={handleAuth} />;
+  }
+
+  const handleCreate = async (data) => {
+    try {
+      await createEvent(data);
+      handleClose();
+      fetchEvents();
+    } catch (err) {
+      setApiError(err.response?.data?.message || "Error al crear el registro.");
+    }
+  };
+
+  const handleUpdate = async (data) => {
+    try {
+      await updateEvent(editingEvent._id, data);
+      handleClose();
+      fetchEvents();
+    } catch (err) {
+      setApiError(
+        err.response?.data?.message || "Error al actualizar el registro.",
+      );
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm("¿Eliminar este registro?")) return;
+    try {
+      await deleteEvent(id);
+      fetchEvents();
+    } catch {
+      setApiError("Error al eliminar el registro.");
+    }
+  };
+
+  const handleEdit = (event) => {
+    setEditingEvent(event);
+    setShowForm(false);
+  };
+  const handleClose = () => {
+    setShowForm(false);
+    setEditingEvent(null);
+  };
+
+  const modalOpen = showForm || !!editingEvent;
+
+  const VIEW_TITLE = {
+    bitacora: "Bee Logbook",
+    explorar: "Explorar",
+    estadisticas: "Estadísticas",
+    ajustes: "Ajustes",
+  };
+
+  return (
+    <div className="app">
+      <header className="app-header">
+        <div className="header-title">
+          {activeTab === "bitacora" && (
+            <img src="/icon.png" alt="" className="header-logo" />
+          )}
+          <h1>{VIEW_TITLE[activeTab]}</h1>
+        </div>
+        {activeTab === "bitacora" && (
+          <div className="header-icons">
+            <button className="icon-btn" onClick={() => setShowSearch(true)}>
+              <Search size={20} />
+            </button>
+          </div>
+        )}
+      </header>
+
+      <main className="app-main">
+        {apiError && <div className="api-error">{apiError}</div>}
+
+        {activeTab === "bitacora" && (
+          <BitacoraView
+            events={events}
+            loading={loading}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+          />
+        )}
+
+        {activeTab === "explorar" && <ExplorarView events={events} />}
+
+        {activeTab === "estadisticas" && (
+          <EstadisticasView events={events} darkMode={darkMode} />
+        )}
+        {activeTab === "ajustes" && (
+          <AjustesView
+            darkMode={darkMode}
+            onToggleDark={() => setDarkMode((d) => !d)}
+            user={user}
+            onLogout={handleLogout}
+          />
+        )}
+      </main>
+
+      {/* Search panel */}
+      {showSearch && (
+        <SearchPanel
+          events={events}
+          onClose={() => setShowSearch(false)}
+          onEdit={handleEdit}
+          onDelete={handleDelete}
+        />
+      )}
+
+      {/* Modal form */}
+      {modalOpen && (
+        <div className="modal-overlay" onClick={handleClose}>
+          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>{editingEvent ? "Editar registro" : "Nuevo registro"}</h2>
+              <button className="modal-close" onClick={handleClose}>
+                ✕
+              </button>
+            </div>
+            <EventForm
+              initialData={editingEvent || null}
+              onSubmit={editingEvent ? handleUpdate : handleCreate}
+              onCancel={handleClose}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* FAB solo en Bitácora */}
+      {activeTab === "bitacora" && (
+        <button className="fab" onClick={() => setShowForm(true)}>
+          +
+        </button>
+      )}
+
+      <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />
+    </div>
+  );
+}

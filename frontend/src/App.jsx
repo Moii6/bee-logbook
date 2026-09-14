@@ -129,9 +129,17 @@ function EstadisticasView({ events, darkMode }) {
   });
 
   const data = last7.map((day) => ({
-    label: day.toLocaleDateString("es-MX", { day: "numeric", month: "short" }),
+    label: String(day.getDate()),          // solo el número del día
     eventos: events.filter((e) => sameDay(toLocal(e.startDate), day)).length,
   }));
+
+  // Rango de fechas para el subtítulo: "7 – 13 sep" o "28 ago – 3 sep"
+  const fmtDay   = (d) => d.getDate();
+  const fmtMonth = (d) => d.toLocaleDateString("es-MX", { month: "short" });
+  const first = last7[0], last = last7[6];
+  const rangeLabel = first.getMonth() === last.getMonth()
+    ? `${fmtDay(first)} – ${fmtDay(last)} ${fmtMonth(last)}`
+    : `${fmtDay(first)} ${fmtMonth(first)} – ${fmtDay(last)} ${fmtMonth(last)}`;
 
   const total = events.length;
   const enUltimos7 = data.reduce((s, d) => s + d.eventos, 0);
@@ -159,7 +167,7 @@ function EstadisticasView({ events, darkMode }) {
       {/* Gráfica */}
       <div className="stat-card">
         <p className="stat-card-title">Récord de Registros</p>
-        <p className="stat-card-subtitle">Últimos 7 días</p>
+        <p className="stat-card-subtitle">{rangeLabel}</p>
         <ResponsiveContainer width="100%" height={180}>
           <AreaChart
             data={data}
@@ -181,6 +189,7 @@ function EstadisticasView({ events, darkMode }) {
               tick={{ fontSize: 11, fill: axisColor }}
               axisLine={false}
               tickLine={false}
+              interval={0}
             />
             <YAxis
               allowDecimals={false}

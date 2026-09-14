@@ -695,6 +695,14 @@ body {
 }
 .btn-danger-outline:hover { opacity: 0.8; }
 
+.settings-version {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--text-4);
+  padding-top: 0.5rem;
+  letter-spacing: 0.2px;
+}
+
 /* ── Search panel ── */
 .search-overlay {
   position: fixed;

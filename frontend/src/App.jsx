@@ -325,6 +325,8 @@ function AjustesView({ darkMode, onToggleDark, user, onLogout }) {
           Cerrar sesión
         </button>
       </div>
+
+      <p className="settings-version">Bee Logbook v{__APP_VERSION__}</p>
     </div>
   );
 }

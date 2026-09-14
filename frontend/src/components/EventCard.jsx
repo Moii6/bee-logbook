@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { getTag } from '../utils/tags';
 
-export default function EventCard({ event, onEdit, onDelete }) {
+export default function EventCard({ event, onEdit, onDelete, onSelect, isSelected }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
   const tag = getTag(event.tag);
@@ -23,14 +23,19 @@ export default function EventCard({ event, onEdit, onDelete }) {
   const sameDate = startFmt === endFmt;
 
   return (
-    <div className="event-card">
+    <div
+      className={`event-card ${isSelected ? 'is-selected' : ''}`}
+      onClick={() => onSelect?.(event)}
+      style={{ cursor: onSelect ? 'pointer' : 'default' }}
+    >
       <div className="event-card-top">
         <span className="event-meta">
           {startFmt}{!sameDate && ` – ${endFmt}`}
           <span className="meta-sep"> | </span>
           {event.name}
         </span>
-        <div className="event-menu" ref={menuRef}>
+        {/* El menú detiene la propagación para no activar onSelect */}
+        <div className="event-menu" ref={menuRef} onClick={(e) => e.stopPropagation()}>
           <button className="menu-btn" onClick={() => setMenuOpen((o) => !o)}>⋮</button>
           {menuOpen && (
             <div className="menu-dropdown">

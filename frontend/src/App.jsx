@@ -396,11 +396,12 @@ export default function App() {
     }
   };
 
-  // Crear desde el panel derecho de escritorio (Explorar)
+  // Crear desde el panel derecho de escritorio (Bitácora y Explorar)
   const handleRightCreate = async (data) => {
     try {
       await createEvent(data);
       setCreateFormKey((k) => k + 1); // resetea el formulario
+      setSelectedEvent(null);          // vuelve al formulario en Bitácora
       fetchEvents();
     } catch (err) {
       setApiError(err.response?.data?.message || "Error al crear el registro.");
@@ -512,18 +513,30 @@ export default function App() {
         {activeTab === "bitacora" && (
           <div className="right-panel-inner">
             <div className="right-panel-header">
-              <p className="right-panel-title">Entrada Detallada</p>
-              {activeTab === "bitacora" && (
-                <button className="icon-btn" onClick={() => setShowSearch(true)}>
-                  <Search size={18} />
-                </button>
-              )}
+              <p className="right-panel-title">
+                {selectedEvent ? "Entrada Detallada" : "Nuevo registro"}
+              </p>
+              <button className="icon-btn" onClick={() => setShowSearch(true)}>
+                <Search size={18} />
+              </button>
             </div>
-            <EventDetail
-              event={selectedEvent}
-              onEdit={handleEdit}
-              onDelete={handleDelete}
-            />
+
+            {/* Sin selección → formulario de creación. Con selección → detalle */}
+            {selectedEvent ? (
+              <EventDetail
+                event={selectedEvent}
+                onEdit={handleEdit}
+                onDelete={handleDelete}
+              />
+            ) : (
+              <div className="right-panel-form">
+                <EventForm
+                  key={createFormKey}
+                  initialData={null}
+                  onSubmit={handleRightCreate}
+                />
+              </div>
+            )}
           </div>
         )}
 

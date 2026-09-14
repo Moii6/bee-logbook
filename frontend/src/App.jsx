@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Search } from "lucide-react";
+import { Search, Plus } from "lucide-react";
 import EventCard from "./components/EventCard";
 import EventDetail from "./components/EventDetail";
 import EventForm from "./components/EventForm";
@@ -516,9 +516,21 @@ export default function App() {
               <p className="right-panel-title">
                 {selectedEvent ? "Entrada Detallada" : "Nuevo registro"}
               </p>
-              <button className="icon-btn" onClick={() => setShowSearch(true)}>
-                <Search size={18} />
-              </button>
+              <div className="header-icons">
+                {/* Botón + para volver al formulario cuando hay un registro seleccionado */}
+                {selectedEvent && (
+                  <button
+                    className="icon-btn"
+                    onClick={() => setSelectedEvent(null)}
+                    title="Nuevo registro"
+                  >
+                    <Plus size={18} />
+                  </button>
+                )}
+                <button className="icon-btn" onClick={() => setShowSearch(true)}>
+                  <Search size={18} />
+                </button>
+              </div>
             </div>
 
             {/* Sin selección → formulario de creación. Con selección → detalle */}

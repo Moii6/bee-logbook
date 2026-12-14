@@ -538,6 +538,25 @@ body {
 }
 .explorar-empty { color: var(--text-4); font-size: 0.9rem; padding: 1rem 0; }
 
+.explorar-results-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.explorar-show-month {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.explorar-show-month:hover { color: var(--text-1); text-decoration: underline; }
+
+.explorar-day-group { display: flex; flex-direction: column; margin-bottom: 0.5rem; }
+
 .explorar-day-header {
   position: sticky;
   top: 60px;

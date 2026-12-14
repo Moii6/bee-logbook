@@ -71,9 +71,17 @@ function BitacoraView({ events, loading, onEdit, onDelete, onSelect, selectedId 
         <p>Toca el <strong>+</strong> para crear uno.</p>
       </div>
     );
+
+  // Más reciente primero (por fecha; empates por fecha de creación)
+  const sorted = [...events].sort(
+    (a, b) =>
+      new Date(b.startDate) - new Date(a.startDate) ||
+      new Date(b.createdAt) - new Date(a.createdAt),
+  );
+
   return (
     <div className="events-list">
-      {events.map((event) => (
+      {sorted.map((event) => (
         <EventCard
           key={event._id}
           event={event}
@@ -89,39 +97,74 @@ function BitacoraView({ events, loading, onEdit, onDelete, onSelect, selectedId 
 
 function ExplorarView({ events }) {
   const today = new Date();
-  const [selectedDate, setSelectedDate] = useState(
-    new Date(today.getFullYear(), today.getMonth(), today.getDate()),
+  // Mes visible en el calendario (día 1 del mes)
+  const [viewMonth, setViewMonth] = useState(
+    new Date(today.getFullYear(), today.getMonth(), 1),
   );
+  // Sin día seleccionado → se muestran los registros de todo el mes
+  const [selectedDate, setSelectedDate] = useState(null);
 
-  const dayEvents = selectedDate
-    ? events.filter((e) => {
-        const start = toLocal(e.startDate);
-        const end   = toLocal(e.endDate);
-        return selectedDate >= start && selectedDate <= end;
-      })
-    : [];
+  const handleMonthChange = (d) => {
+    setViewMonth(d);
+    setSelectedDate(null);
+  };
 
-  const fmtMonth      = (d) => d.toLocaleDateString("es-MX", { month: "long",  timeZone: "UTC" });
-  const fmtShortMonth = (d) => d.toLocaleDateString("es-MX", { month: "short", timeZone: "UTC" });
+  const monthStart = viewMonth;
+  const monthEnd   = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 0);
+
+  // Rango a mostrar: el día seleccionado o el mes completo
+  const rangeStart = selectedDate ?? monthStart;
+  const rangeEnd   = selectedDate ?? monthEnd;
+
+  const visibleEvents = events
+    .filter((e) => toLocal(e.startDate) <= rangeEnd && toLocal(e.endDate) >= rangeStart)
+    .sort((a, b) => toLocal(b.startDate) - toLocal(a.startDate));
+
+  // Agrupa por día (en el mes, un evento que empezó antes cuenta desde el día 1)
+  const groups = [];
+  for (const e of visibleEvents) {
+    const start = toLocal(e.startDate);
+    const day   = selectedDate ?? (start < monthStart ? monthStart : start);
+    const last  = groups[groups.length - 1];
+    if (last && sameDay(last.day, day)) last.events.push(e);
+    else groups.push({ day, events: [e] });
+  }
+
+  const fmtMonth      = (d) => d.toLocaleDateString("es-MX", { month: "long", year: "numeric" });
+  const fmtShortMonth = (d) => d.toLocaleDateString("es-MX", { month: "short" });
 
   return (
     <div className="explorar-view">
-      <Calendar events={events} selectedDate={selectedDate} onSelectDay={setSelectedDate} />
+      <Calendar
+        events={events}
+        selectedDate={selectedDate}
+        onSelectDay={setSelectedDate}
+        onMonthChange={handleMonthChange}
+      />
 
-      {selectedDate && (
-        <div className="explorar-results">
-          <p className="explorar-month-label">{fmtMonth(selectedDate)}</p>
+      <div className="explorar-results">
+        <div className="explorar-results-header">
+          <p className="explorar-month-label">{fmtMonth(viewMonth)}</p>
+          {selectedDate && (
+            <button className="explorar-show-month" onClick={() => setSelectedDate(null)}>
+              Ver todo el mes
+            </button>
+          )}
+        </div>
 
-          {dayEvents.length === 0 ? (
-            <p className="explorar-empty">Sin registros este día.</p>
-          ) : (
-            <>
+        {groups.length === 0 ? (
+          <p className="explorar-empty">
+            {selectedDate ? "Sin registros este día." : "Sin registros este mes."}
+          </p>
+        ) : (
+          groups.map((g) => (
+            <div key={g.day.toISOString()} className="explorar-day-group">
               <div className="explorar-day-header">
-                <span className="explorar-day-num">{selectedDate.getDate()}</span>
-                <span className="explorar-month-sm">{fmtShortMonth(selectedDate)}</span>
+                <span className="explorar-day-num">{g.day.getDate()}</span>
+                <span className="explorar-month-sm">{fmtShortMonth(g.day)}</span>
               </div>
               <div className="explorar-events-list">
-                {dayEvents.map((e) => {
+                {g.events.map((e) => {
                   const tag = getTag(e.tag);
                   const borderColor = tag ? tag.color : "var(--text-4)";
                   return (
@@ -134,10 +177,10 @@ function ExplorarView({ events }) {
                   );
                 })}
               </div>
-            </>
-          )}
-        </div>
-      )}
+            </div>
+          ))
+        )}
+      </div>
     </div>
   );
 }

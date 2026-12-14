@@ -14,8 +14,13 @@ const sameDay = (a, b) =>
   a.getMonth() === b.getMonth() &&
   a.getDate() === b.getDate();
 
-export default function Calendar({ events, selectedDate, onSelectDay }) {
+export default function Calendar({ events, selectedDate, onSelectDay, onMonthChange }) {
   const [viewDate, setViewDate] = useState(new Date());
+
+  const goToMonth = (d) => {
+    setViewDate(d);
+    onMonthChange?.(d);
+  };
 
   const year  = viewDate.getFullYear();
   const month = viewDate.getMonth();
@@ -52,17 +57,19 @@ export default function Calendar({ events, selectedDate, onSelectDay }) {
 
   const handleSelect = (day) => {
     if (!day) return;
-    onSelectDay(new Date(year, month, day));
+    const date = new Date(year, month, day);
+    // Tocar de nuevo el día seleccionado lo deselecciona
+    onSelectDay(selectedDate && sameDay(date, selectedDate) ? null : date);
   };
 
   return (
     <div className="calendar">
       <div className="cal-header">
-        <button className="cal-nav" onClick={() => setViewDate(new Date(year, month - 1, 1))}>
+        <button className="cal-nav" onClick={() => goToMonth(new Date(year, month - 1, 1))}>
           <ChevronLeft size={18} />
         </button>
         <span className="cal-month-label">{monthLabel}</span>
-        <button className="cal-nav" onClick={() => setViewDate(new Date(year, month + 1, 1))}>
+        <button className="cal-nav" onClick={() => goToMonth(new Date(year, month + 1, 1))}>
           <ChevronRight size={18} />
         </button>
       </div>

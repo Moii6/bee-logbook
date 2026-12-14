@@ -186,28 +186,63 @@ function ExplorarView({ events }) {
 }
 
 // ── Estadísticas — panel central ──────────────────────────
-function EstadisticasView({ events, darkMode }) {
-  const last7 = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (6 - i));
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  });
+const PERIODS = [
+  { id: "semana", label: "Semana", total: "Últimos 7 días" },
+  { id: "mes",    label: "Mes",    total: "Este mes" },
+  { id: "anio",   label: "Año",    total: "Este año" },
+];
 
+// Puntos de la gráfica y etiqueta del rango según el periodo
+function buildChartData(events, period) {
+  const now   = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const starts = events.map((e) => toLocal(e.startDate));
+  const fmtMonth = (d) => d.toLocaleDateString("es-MX", { month: "short" });
+
+  if (period === "anio") {
+    const year = today.getFullYear();
+    const data = Array.from({ length: 12 }, (_, m) => ({
+      label: fmtMonth(new Date(year, m, 1)).replace(".", ""),
+      eventos: starts.filter((d) => d.getFullYear() === year && d.getMonth() === m).length,
+    }));
+    return { data, rangeLabel: String(year), interval: 0 };
+  }
+
+  if (period === "mes") {
+    const year = today.getFullYear(), month = today.getMonth();
+    const days = new Date(year, month + 1, 0).getDate();
+    const data = Array.from({ length: days }, (_, i) => {
+      const day = new Date(year, month, i + 1);
+      return { label: String(i + 1), eventos: starts.filter((d) => sameDay(d, day)).length };
+    });
+    const monthName  = today.toLocaleDateString("es-MX", { month: "long", year: "numeric" });
+    const rangeLabel = monthName.charAt(0).toUpperCase() + monthName.slice(1);
+    return { data, rangeLabel, interval: "preserveStartEnd" };
+  }
+
+  // Semana: últimos 7 días
+  const last7 = Array.from({ length: 7 }, (_, i) =>
+    new Date(today.getFullYear(), today.getMonth(), today.getDate() - (6 - i)),
+  );
   const data = last7.map((day) => ({
     label: String(day.getDate()),
-    eventos: events.filter((e) => sameDay(toLocal(e.startDate), day)).length,
+    eventos: starts.filter((d) => sameDay(d, day)).length,
   }));
-
-  const fmtDay   = (d) => d.getDate();
-  const fmtMonth = (d) => d.toLocaleDateString("es-MX", { month: "short" });
   const first = last7[0], last = last7[6];
   const rangeLabel = first.getMonth() === last.getMonth()
-    ? `${fmtDay(first)} – ${fmtDay(last)} ${fmtMonth(last)}`
-    : `${fmtDay(first)} ${fmtMonth(first)} – ${fmtDay(last)} ${fmtMonth(last)}`;
+    ? `${first.getDate()} – ${last.getDate()} ${fmtMonth(last)}`
+    : `${first.getDate()} ${fmtMonth(first)} – ${last.getDate()} ${fmtMonth(last)}`;
+  return { data, rangeLabel, interval: 0 };
+}
 
-  const total      = events.length;
-  const enUltimos7 = data.reduce((s, d) => s + d.eventos, 0);
-  const conTag     = events.filter((e) => e.tag).length;
+function EstadisticasView({ events, darkMode }) {
+  const [period, setPeriod] = useState("semana");
+  const { data, rangeLabel, interval } = buildChartData(events, period);
+  const periodInfo = PERIODS.find((p) => p.id === period);
+
+  const total       = events.length;
+  const enPeriodo   = data.reduce((s, d) => s + d.eventos, 0);
+  const conTag      = events.filter((e) => e.tag).length;
 
   const axisColor     = darkMode ? "#475569" : "#94a3b8";
   const tooltipBg     = darkMode ? "#1e293b" : "#ffffff";
@@ -226,8 +261,25 @@ function EstadisticasView({ events, darkMode }) {
     <div className="estadisticas-view">
       {/* Gráfica de área — siempre visible */}
       <div className="stat-card">
-        <p className="stat-card-title">Récord de Registros</p>
-        <p className="stat-card-subtitle">{rangeLabel}</p>
+        <div className="stat-card-header">
+          <div>
+            <p className="stat-card-title">Récord de Registros</p>
+            <p className="stat-card-subtitle">{rangeLabel}</p>
+          </div>
+          <div className="period-tabs" role="tablist" aria-label="Periodo de la gráfica">
+            {PERIODS.map((p) => (
+              <button
+                key={p.id}
+                role="tab"
+                aria-selected={period === p.id}
+                className={`period-tab ${period === p.id ? "active" : ""}`}
+                onClick={() => setPeriod(p.id)}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
         <ResponsiveContainer width="100%" height={180}>
           <AreaChart data={data} margin={{ top: 10, right: 4, left: -28, bottom: 0 }}>
             <defs>
@@ -237,7 +289,7 @@ function EstadisticasView({ events, darkMode }) {
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? "#443500" : "#f0df80"} vertical={false} />
-            <XAxis dataKey="label" tick={{ fontSize: 11, fill: axisColor }} axisLine={false} tickLine={false} interval={0} />
+            <XAxis dataKey="label" tick={{ fontSize: 11, fill: axisColor }} axisLine={false} tickLine={false} interval={interval} minTickGap={4} />
             <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: axisColor }} axisLine={false} tickLine={false} />
             <Tooltip
               contentStyle={{ background: tooltipBg, border: `1px solid ${tooltipBorder}`, borderRadius: 10, fontSize: 13 }}
@@ -281,8 +333,8 @@ function EstadisticasView({ events, darkMode }) {
           <span className="stat-pill-label">Total registros</span>
         </div>
         <div className="stat-pill">
-          <span className="stat-pill-value">{enUltimos7}</span>
-          <span className="stat-pill-label">Últimos 7 días</span>
+          <span className="stat-pill-value">{enPeriodo}</span>
+          <span className="stat-pill-label">{periodInfo.total}</span>
         </div>
         <div className="stat-pill">
           <span className="stat-pill-value">{conTag}</span>
@@ -354,7 +406,7 @@ function EstadisticasRight({ events, darkMode }) {
 }
 
 // ── Ajustes view ──────────────────────────────────────────
-function AjustesView({ darkMode, onToggleDark, user, onLogout }) {
+function AjustesView({ forceDark, onToggleDark, user, onLogout }) {
   return (
     <div className="ajustes-view">
       <div>
@@ -375,12 +427,18 @@ function AjustesView({ darkMode, onToggleDark, user, onLogout }) {
           <div className="setting-row">
             <div className="setting-info">
               <span className="setting-label">Modo oscuro</span>
-              <span className="setting-desc">Cambia la apariencia de la app</span>
+              <span className="setting-desc">
+                {forceDark
+                  ? "Siempre activo"
+                  : "Apagado: sigue la configuración de tu dispositivo"}
+              </span>
             </div>
             <button
-              className={`toggle-switch ${darkMode ? "on" : ""}`}
+              className={`toggle-switch ${forceDark ? "on" : ""}`}
               onClick={onToggleDark}
-              aria-label="Activar modo oscuro"
+              role="switch"
+              aria-checked={forceDark}
+              aria-label="Forzar modo oscuro"
             />
           </div>
         </div>
@@ -415,13 +473,28 @@ export default function App() {
   const [showSearch,   setShowSearch]   = useState(false);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [createFormKey, setCreateFormKey] = useState(0);
-  const [darkMode, setDarkMode] = useState(
-    () => localStorage.getItem("darkMode") === "true",
+  // Tema: por defecto sigue al dispositivo; el interruptor fuerza el modo oscuro
+  const [forceDark, setForceDark] = useState(() => localStorage.getItem("theme") === "dark");
+  const [systemDark, setSystemDark] = useState(
+    () => window.matchMedia("(prefers-color-scheme: dark)").matches,
   );
+  const darkMode = forceDark || systemDark;
+
+  // Escucha cambios del modo del sistema (p. ej. modo oscuro automático)
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = (e) => setSystemDark(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem("theme", forceDark ? "dark" : "system");
+    localStorage.removeItem("darkMode"); // clave anterior
+  }, [forceDark]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", darkMode);
-    localStorage.setItem("darkMode", darkMode);
   }, [darkMode]);
 
   const fetchEvents = async () => {
@@ -538,8 +611,8 @@ export default function App() {
   const modalOpen = showForm || !!editingEvent;
 
   const ajustesProps = {
-    darkMode,
-    onToggleDark: () => setDarkMode((d) => !d),
+    forceDark,
+    onToggleDark: () => setForceDark((d) => !d),
     user,
     onLogout: handleLogout,
   };

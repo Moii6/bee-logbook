@@ -7,7 +7,7 @@ import BottomNav from "./components/BottomNav";
 import Calendar from "./components/Calendar";
 import SearchPanel from "./components/SearchPanel";
 import AuthScreen from "./components/AuthScreen";
-import { getEvents, createEvent, updateEvent, deleteEvent } from "./api/events";
+import { getEvents, createEvent, updateEvent, deleteEvent, setUnauthorizedHandler } from "./api/events";
 import { getTag, TAGS as TAGS_LIST } from "./utils/tags";
 import {
   AreaChart, Area, BarChart, Bar, Cell,
@@ -333,9 +333,12 @@ function AjustesView({ darkMode, onToggleDark, user, onLogout }) {
 
 // ── App ───────────────────────────────────────────────────
 export default function App() {
-  const [user, setUser] = useState(
-    () => JSON.parse(localStorage.getItem("user") || "null"),
-  );
+  const [user, setUser] = useState(() => {
+    // Sin token no hay sesión válida, aunque exista "user" guardado
+    if (!localStorage.getItem("token")) return null;
+    return JSON.parse(localStorage.getItem("user") || "null");
+  });
+  const [authNotice, setAuthNotice] = useState("");
   const [events,       setEvents]       = useState([]);
   const [loading,      setLoading]      = useState(true);
   const [apiError,     setApiError]     = useState("");
@@ -359,7 +362,8 @@ export default function App() {
       const res = await getEvents();
       setEvents(res.data);
       setApiError("");
-    } catch {
+    } catch (err) {
+      if (err.response?.status === 401) return; // el interceptor cierra la sesión
       setApiError("No se pudo conectar al servidor. Asegúrate de que el backend esté corriendo.");
     } finally {
       setLoading(false);
@@ -371,6 +375,9 @@ export default function App() {
   }, [user]);
 
   const handleAuth = (userData) => {
+    setAuthNotice("");
+    setApiError("");
+    setLoading(true);
     setUser(userData);
     setActiveTab("bitacora");
   };
@@ -380,11 +387,23 @@ export default function App() {
     localStorage.removeItem("user");
     setUser(null);
     setEvents([]);
+    setSelectedEvent(null);
+    setShowForm(false);
+    setEditingEvent(null);
     setActiveTab("bitacora");
   };
 
+  // Token expirado o inválido (401) → cerrar sesión y volver al login
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      handleLogout();
+      setAuthNotice("Tu sesión expiró. Inicia sesión de nuevo.");
+    });
+    return () => setUnauthorizedHandler(null);
+  }, []);
+
   if (!user) {
-    return <AuthScreen onAuth={handleAuth} />;
+    return <AuthScreen onAuth={handleAuth} notice={authNotice} />;
   }
 
   // ── CRUD handlers ──

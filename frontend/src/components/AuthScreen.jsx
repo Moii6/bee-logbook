@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { login, register } from '../api/auth';
 
-export default function AuthScreen({ onAuth }) {
+export default function AuthScreen({ onAuth, notice }) {
   const [mode, setMode]       = useState('login'); // 'login' | 'register'
   const [form, setForm]       = useState({ name: '', email: '', password: '' });
   const [error, setError]     = useState('');
@@ -71,6 +71,7 @@ export default function AuthScreen({ onAuth }) {
 
         {/* Formulario */}
         <form className="auth-form" onSubmit={handleSubmit}>
+          {!error && notice && <p className="auth-error">{notice}</p>}
           {error && <p className="auth-error">{error}</p>}
 
           {!isLogin && (

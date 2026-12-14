@@ -37,9 +37,33 @@ function computeStreak(events) {
   return streak;
 }
 
+// ── Loading ───────────────────────────────────────────────
+// Spinner inmediato; el aviso del plan gratuito aparece si la carga tarda
+function LoadingState() {
+  const [slow, setSlow] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 3000);
+    return () => clearTimeout(t);
+  }, []);
+
+  return (
+    <div className="loading" role="status" aria-live="polite">
+      <div className="spinner" aria-hidden="true" />
+      <p>Cargando registros...</p>
+      {slow && (
+        <p className="loading-note">
+          El servidor usa un plan gratuito y puede tardar unos minutos en
+          responder la primera vez. Gracias por tu paciencia.
+        </p>
+      )}
+    </div>
+  );
+}
+
 // ── Views ─────────────────────────────────────────────────
 function BitacoraView({ events, loading, onEdit, onDelete, onSelect, selectedId }) {
-  if (loading) return <p className="loading">Cargando registros...</p>;
+  if (loading) return <LoadingState />;
   if (events.length === 0)
     return (
       <div className="empty-state">
